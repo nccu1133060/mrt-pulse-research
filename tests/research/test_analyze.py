@@ -76,3 +76,22 @@ def test_command_line_entry_runs_from_the_repo_root():
 def test_output_name_keeps_grid_variants_apart():
     assert analyze.output_path("main22").name == "analysis_main22.json"
     assert analyze.output_path("main22", "_grid16").name == "analysis_main22_grid16.json"
+
+
+def test_typhoon_spatial_parameters_are_chosen_on_the_other_typhoons():
+    rng = np.random.default_rng(3)
+    names = ["台北車站", "中山", "雙連", "民權西路"]
+    rows = []
+    for name, d in (("A", "2024-07-24"), ("B", "2024-10-02"), ("C", "2026-07-10")):
+        for o in names:
+            for h in (8, 18):
+                rows.append({"date": pd.Timestamp(d), "hour": h, "o": o, "m1": 1000.0, "m4": 300.0,
+                             "n": 300.0 * rng.lognormal(0, 0.3), "typhoon_off": 1, "typhoon_name": name})
+    df = pd.DataFrame(rows)
+    grid = {"dist": [("hops", 1.0, 2)], "rho": [0.0, 0.5]}
+    r1 = analyze.typhoon_spatial_nested(df, names, grid)
+    changed = df.copy()
+    changed.loc[changed.typhoon_name == "A", "n"] *= 5               # the held-out typhoon's own actuals
+    r2 = analyze.typhoon_spatial_nested(changed, names, grid)
+    assert r1["逐場"]["A"]["選到"] == r2["逐場"]["A"]["選到"]
+    assert set(r1["逐場"]) == {"A", "B", "C"}

@@ -87,3 +87,23 @@ def update_predictions(df, pred_col, base_col, W, names, rho):
     s2 = s.copy()
     s2[known] = S2[ri[known], ci[known]]
     return np.clip((df[base_col].values + 1) * np.exp(s2) - 1, 0, None)
+
+
+def lag_feature(df, col, W, names):
+    """spatially lagged feature: sum_j w_ij x_j within each (date, hour); stations outside W (or without
+    neighbours) keep their own value. Inputs are forecasts known the evening before."""
+    x = df[col].values.astype(float)
+    k = df[["date", "hour"]].astype(str).agg("|".join, axis=1).values
+    rows, ri = np.unique(k, return_inverse=True)
+    col_of = {n: i for i, n in enumerate(names)}
+    ci = df.o.astype(str).map(col_of)
+    known = ci.notna().values
+    ci = ci.fillna(-1).astype(int).values
+    X = np.full((len(rows), len(names)), np.nan)
+    X[ri[known], ci[known]] = x[known]
+    has = W.sum(1) > 0
+    L = np.where(np.isnan(X), 0, X) @ W.T
+    out = x.copy()
+    ok = known & has[np.maximum(ci, 0)]
+    out[ok] = L[ri[ok], ci[ok]]
+    return out

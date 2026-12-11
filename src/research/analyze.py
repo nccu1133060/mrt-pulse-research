@@ -173,6 +173,47 @@ def spatial_select(dev, names, grid):
     return best, table
 
 
+
+
+def typhoon_names():
+    """date -> typhoon name for typhoon day-offs (Taipei or New Taipei), from the calendars"""
+    parts = []
+    for f in ("calendar_daily_2023.csv", "calendar_daily.csv"):
+        c = pd.read_csv(ROOT / "data" / "external" / "calendar" / f, parse_dates=["date"])
+        c = c[(c.typhoon_off_tpe.fillna(0) > 0) | (c.typhoon_off_ntpc.fillna(0) > 0)]
+        parts.append(c[["date", "typhoon_name"]])
+    return pd.concat(parts).drop_duplicates("date").set_index("date").typhoon_name
+
+
+def typhoon_spatial_nested(ty, names, grid):
+    """typhoon day-offs: (distance, lambda, rho) for each typhoon chosen on the OTHER typhoons only
+    (leave-one-typhoon-out), applied to the held-out one. ty: typhoon rows with typhoon_name, m4, m1, n."""
+    cands = []
+    for kind, lam, max_d in grid["dist"]:
+        D = spatial.hop_matrix(names) if kind == "hops" else spatial.km_matrix(names)
+        W = spatial.weights(D, lam, max_d)
+        for rho in grid["rho"]:
+            cands.append(((kind, lam, max_d, rho), W))
+    preds = {}
+    for key, W in cands:
+        rho = key[3]
+        preds[key] = spatial.update_predictions(ty, "m4", "m1", W, names, rho) if rho else ty.m4.values
+    names_ty = sorted(ty.typhoon_name.astype(str).unique())
+    tn = ty.typhoon_name.astype(str).values
+    per, outer_err, outer_n, base_err = {}, 0.0, 0.0, 0.0
+    for held in names_ty:
+        tr, te = tn != held, tn == held
+        score = {k: np.abs(ty.n.values[tr] - p[tr]).sum() for k, p in preds.items()}
+        best = min(score, key=score.get)
+        p = preds[best][te]
+        e, n0 = np.abs(ty.n.values[te] - p).sum(), ty.n.values[te].sum()
+        e0 = np.abs(ty.n.values[te] - ty.m4.values[te]).sum()
+        per[held] = {"選到": {"dist": best[0], "lambda": best[1], "max_d": best[2], "rho": best[3]},
+                     "WAPE": round(100 * e / n0, 2), "ρ=0 的 WAPE": round(100 * e0 / n0, 2)}
+        outer_err, outer_n, base_err = outer_err + e, outer_n + n0, base_err + e0
+    return {"逐場": per, "合計 WAPE": round(100 * outer_err / outer_n, 2), "合計 ρ=0": round(100 * base_err / outer_n, 2)}
+
+
 def spatial_time_ordered(preds, order, names, grid):
     """supporting analysis B, time-respecting: fold k's (distance, lambda, rho) are chosen on the folds before k
     only (the first fold gets rho = 0, i.e. no spatial term). Adds column m4s to every fold in place."""
@@ -233,6 +274,11 @@ def main(tag="base", folds=("F0", "F1", "F2", "F3", "MAIN"), suffix=""):
     if all("m4" in preds[f] for f in order):
         grid = SPATIAL_GRID
         res["補充分析B 參數（只用更早的期間挑）"] = spatial_time_ordered(preds, order, names, grid)
+        ty = pd.concat([preds[f][preds[f].typhoon_off > 0] for f in order])
+        if "typhoon_name" not in ty:
+            ty = ty.assign(typhoon_name=ty.date.map(typhoon_names()))
+        if "typhoon_name" in ty and ty.typhoon_name.nunique() > 2:
+            res["補充分析B 颱風日（巢狀留一颱風挑參數）"] = typhoon_spatial_nested(ty, names, grid)
         H = spatial.hop_matrix(names)
         types = stypes.reindex(names).fillna("通勤站").values
         corr = {}

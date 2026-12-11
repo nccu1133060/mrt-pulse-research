@@ -72,3 +72,15 @@ def test_station_missing_from_the_weight_matrix_keeps_its_prediction():
                        "p": [50.0, 100.0, 70.0], "base": [100.0, 100.0, 100.0]})
     out = spatial.update_predictions(df, "p", "base", W, names, rho=0.5)
     assert np.isclose(out[2], 70.0) and out[1] < 100
+
+
+def test_lag_feature_is_the_weighted_neighbour_average_per_day_and_hour():
+    import pandas as pd
+    names = ["A", "B", "C"]
+    D = np.array([[0, 1, 2], [1, 0, 1], [2, 1, 0]], float)
+    W = spatial.weights(D, lam=1.0, max_d=1)                     # A-B, B-A/C, C-B
+    df = pd.DataFrame({"date": pd.Timestamp("2024-07-24"), "hour": 8, "o": ["A", "B", "C", "NEW"],
+                       "x": [10.0, 20.0, 40.0, 7.0]})
+    out = spatial.lag_feature(df, "x", W, names)
+    assert np.allclose(out[:3], [20.0, 25.0, 20.0])               # B's neighbours A, C equally weighted
+    assert np.isclose(out[3], 7.0)                                # unknown station keeps its own value

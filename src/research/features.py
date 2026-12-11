@@ -69,7 +69,7 @@ EXTRA = ("base_rain_mean", "rain_vs_base", "trend2", "hol_prev_ratio")
 
 
 def add_improvement_features(g, which):
-    """which: subset of {'rain', 'trend', 'holiday'}; adds the columns in place, returns their names"""
+    """which: subset of {'rain', 'trend', 'holiday', 'spatialwx'}; adds the columns in place, returns their names"""
     added = []
     if "rain" in which:
         r = base_rain(g, observed_rain_daily())
@@ -78,6 +78,14 @@ def add_improvement_features(g, which):
     if "trend" in which:
         g["trend2"] = trend2(g).astype("float32")
         added.append("trend2")
+    if "spatialwx" in which:      # Task 3b: neighbours' forecast rain / gust, distance-decayed (hops, lambda 1, <= 2)
+        from research import spatial
+        names = sorted(map(str, g.o.astype(str).unique()))
+        W = spatial.weights(spatial.hop_matrix(names), 1.0, 2)
+        for c in ("fc_precip_day", "fc_gust_day_max"):
+            if c in g:
+                g[c + "_sp"] = spatial.lag_feature(g, c, W, names).astype("float32")
+                added.append(c + "_sp")
     if "holiday" in which:
         g["hol_prev_ratio"] = prev_holiday_ratio(g).astype("float32")
         added.append("hol_prev_ratio")

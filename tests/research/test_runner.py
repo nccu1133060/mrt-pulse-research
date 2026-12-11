@@ -90,3 +90,20 @@ def test_metrics_only_runs_resume_without_a_prediction_file():
     from research.run_walkforward import should_skip
     cfg = {"models": ["m4"], "table": "t.pkl", "extra": ["rain"], "metrics_only": True}
     assert should_skip({"F1": {"config": cfg}}, "F1", cfg, pred_exists=False)
+
+
+def test_parse_kv_types_values():
+    from research.run_walkforward import parse_kv
+    assert parse_kv("num_leaves=63,learning_rate=0.08,feature_fraction=0.6") == \
+        {"num_leaves": 63, "learning_rate": 0.08, "feature_fraction": 0.6}
+    assert parse_kv("") == {}
+
+
+def test_merge_update_replaces_only_the_rerun_columns_by_key():
+    import numpy as np
+    from research.run_walkforward import merge_update
+    old = pd.DataFrame({"o": ["A", "B"], "hour": [8, 8], "date": pd.to_datetime(["2024-07-01"] * 2),
+                        "n": [10.0, 20.0], "m3": [1.0, 2.0], "m4": [5.0, 6.0]})
+    new = old[["o", "hour", "date"]].iloc[::-1].assign(m3=[22.0, 11.0])          # different row order
+    out = merge_update(old, new, ["m3"])
+    assert out.m3.tolist() == [11.0, 22.0] and out.m4.tolist() == [5.0, 6.0]

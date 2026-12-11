@@ -33,7 +33,7 @@ import train_tabular as tt  # noqa: E402
 import typhoon_v2 as tv  # noqa: E402
 
 KEEP = ["o", "hour", "date", "n", "dow", "holiday_type", "is_makeup_workday", "typhoon_off", "typhoon_p1",
-        "typhoon_p2", "nye", "st_weekend_ratio", "fc_precip_day", "base_adj", "med4"]
+        "typhoon_p2", "nye", "st_weekend_ratio", "fc_precip_day", "base_adj", "med4", "typhoon_name"]
 LEARNED = ("m2", "m3", "m4")
 
 
@@ -53,6 +53,27 @@ def put_rows(out, cols, hit, values):
     for m in cols:
         out[m] = out[m].astype("float64")
         out.loc[hit, m] = values
+
+
+LGB_OVERRIDE, LGB_ROUNDS = {}, 1500     # M3 tuning (same budget as the v2 XGBoost tuning, chosen on F2)
+
+
+def parse_kv(text):
+    """'a=1,b=0.5' -> {'a': 1, 'b': 0.5} (no JSON on the command line: PowerShell 5.1 strips quotes)"""
+    out = {}
+    for kv in filter(None, text.split(",")):
+        k, v = kv.split("=")
+        out[k.strip()] = float(v) if "." in v else int(v)
+    return out
+
+
+def merge_update(old, new, cols):
+    """replace columns `cols` of an existing prediction file with a rerun, matched by (o, hour, date)"""
+    key = ["o", "hour", "date"]
+    n = new[key + cols].assign(o=new.o.astype(str))
+    o = old.drop(columns=[c for c in cols if c in old]).assign(_o=old.o.astype(str))
+    m = o.merge(n.rename(columns={"o": "_o"}), on=["_o", "hour", "date"], how="left", validate="one_to_one")
+    return m.drop(columns="_o")[list(old.columns) + [c for c in cols if c not in old.columns]]
 
 
 def should_skip(res, fold, config, pred_exists):
@@ -104,7 +125,7 @@ def run_fold(fit, sc, cold, feats, f, mods, t_all):
         elif m == "m2":
             out[m] = models.ridge_fit_predict(fit, sc)
         elif m == "m3":
-            out[m] = models.lgbm_fit_predict(fit, sc, feats)
+            out[m] = models.lgbm_fit_predict(fit, sc, feats, LGB_OVERRIDE, LGB_ROUNDS)
         elif m == "m4":
             out[m], _ = tt.fit_predict("xgb_l1w", fit, sc, feats)
         timing[m] = round(time.time() - t0)
@@ -129,6 +150,7 @@ def run_fold(fit, sc, cold, feats, f, mods, t_all):
 
 
 def main():
+    global LGB_OVERRIDE, LGB_ROUNDS
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", default="model_table_allwx.pkl")
     ap.add_argument("--tag", default="base")
@@ -136,12 +158,16 @@ def main():
     ap.add_argument("--models", default="m0,m1,m2,m3,m4")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--metrics-only", action="store_true", help="do not save per-row predictions (disk space)")
+    ap.add_argument("--lgb-params", default="", help="M3 overrides, e.g. num_leaves=63,learning_rate=0.08")
+    ap.add_argument("--lgb-rounds", type=int, default=1500)
+    ap.add_argument("--update", action="store_true", help="rerun only --models into the existing predictions of --tag")
     ap.add_argument("--extra", default="", help="improvement features (Task 2b): rain,trend,holiday")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     tt.XGB_EXTRA.update({"eta": 0.05})          # frozen v2 config (walkforward.py)
     tt.XGB_ROUNDS = 1500
     mods = a.models.split(",")
+    LGB_OVERRIDE, LGB_ROUNDS = parse_kv(a.lgb_params), a.lgb_rounds
     slim = slim_table(a.table)
     t_all = None
     mpath = OUT / f"metrics_{a.tag}.json"
@@ -150,9 +176,19 @@ def main():
         ppath = OUT / f"pred_{a.tag}_{f}.pkl"
         extra = [e for e in a.extra.split(",") if e]
         config = {"models": mods, "table": a.table, "extra": extra}
+        lgb = parse_kv(a.lgb_params)
+        if lgb or a.lgb_rounds != 1500:
+            config["lgb"] = {**lgb, "rounds": a.lgb_rounds}
+        if a.update:
+            prev = res.get(f, {}).get("config", {})
+            if not ppath.exists() or not prev:
+                raise SystemExit(f"--update needs an existing run of {a.tag}/{f}")
+            if not a.force and prev.get("updated") == config:
+                print(f"== {f}: update already applied, skipped", flush=True)
+                continue
         if a.metrics_only:
             config["metrics_only"] = True
-        if not a.force and should_skip(res, f, config, ppath.exists()):
+        if not a.update and not a.force and should_skip(res, f, config, ppath.exists()):
             print(f"== {f}: done with the same config, skipped", flush=True)
             continue
         # memory (8 GB machine): load the table per fold, keep only this fold's rows, free the rest before training
@@ -172,9 +208,17 @@ def main():
         out, info, timing = run_fold(fit, sc, cold, feats, f, mods, t_all)
         del fit, sc
         gc.collect()
+        if a.update:
+            out = merge_update(pd.read_pickle(ppath), out, [m for m in mods if m in out])
+            cols = [c for c in ("m0", "m1", "m2", "m3", "m4", "m4_raw") if c in out]
+            old = res[f]
+            config = {**old["config"], "updated": config}
+            timing = {**old.get("seconds", {}), **timing}
+            info = old.get("typhoon", info)
+        else:
+            cols = [c for c in mods + ["m4_raw"] if c in out]
         if not a.metrics_only:
             out.to_pickle(ppath)
-        cols = [c for c in mods + ["m4_raw"] if c in out]
         res[f] = {"metrics": evaluate(out, cols), "typhoon": info, "seconds": timing, "features": feats,
                   "config": config}
         mpath.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
