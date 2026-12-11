@@ -118,3 +118,13 @@
 - 名稱：`nccu1133060/mrt-pulse-research`，**公開**，不使用 fork。
 - 內容：完整歷史，加上三個分支：`main`、`review/tnzan-notes`、`review/typhoon-nested-loto`。原本的 fork `nccu1133060/mrt-pulse` 保留不動。
 - 時機：這一輪剩下的項目全部跑完後再開，一次推送最終版。
+
+## 2026-12-11 新 repo 已建立（13:20）
+
+- https://github.com/nccu1133060/mrt-pulse-research：公開，不是 fork，git remote 名稱是 `research`。
+- 推送了 `main`、`review/tnzan-notes`、`review/typhoon-nested-loto`。
+- 預設分支設成 `review/typhoon-nested-loto`，讓首頁顯示論文格式的 README。舊 fork 的 `main` 沒有動。
+- 之後的更新推送到 `research`。舊 fork（`origin`）停在 `e731cf5` 之後的版本。
+- 颱風補充結果：
+  - 90% 預測區間在站×時的涵蓋率是 88.4%，接近 90%。全網×日只涵蓋 5/9 天，區間偏窄。
+  - 「群收縮車站係數」候選做法的巢狀誤差是 63.7%（原本 63.4%），不採用。
