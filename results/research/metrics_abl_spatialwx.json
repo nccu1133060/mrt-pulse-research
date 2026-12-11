@@ -1,0 +1,358 @@
+{
+ "F1": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 6.15,
+    "station_day_wape": 3.43,
+    "network_day_wape": 2.16,
+    "by_day_type": {
+     "holiday": 14.51,
+     "normal": 5.63,
+     "nye": 20.53,
+     "typhoon_after": 7.88,
+     "typhoon_off": 51.83
+    },
+    "days_by_type": {
+     "holiday": 2,
+     "normal": 170,
+     "nye": 1,
+     "typhoon_after": 6,
+     "typhoon_off": 5
+    },
+    "by_station_type": {
+     "commute": 5.67,
+     "mixed": 6.08,
+     "leisure": 6.68
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 6.24,
+    "station_day_wape": 3.52,
+    "network_day_wape": 2.27,
+    "by_day_type": {
+     "holiday": 14.51,
+     "normal": 5.63,
+     "nye": 20.53,
+     "typhoon_after": 7.88,
+     "typhoon_off": 67.37
+    },
+    "days_by_type": {
+     "holiday": 2,
+     "normal": 170,
+     "nye": 1,
+     "typhoon_after": 6,
+     "typhoon_off": 5
+    },
+    "by_station_type": {
+     "commute": 5.78,
+     "mixed": 6.18,
+     "leisure": 6.74
+    }
+   }
+  },
+  "typhoon": {
+   "typhoons": [
+    "凱米",
+    "山陀兒",
+    "康芮"
+   ],
+   "rows": 12180,
+   "train": [
+    "卡努"
+   ],
+   "chosen": "常數（其他颱風平均）",
+   "inner_scores": {}
+  },
+  "seconds": {
+   "m4": 716
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "fc_precip_day_sp",
+   "fc_gust_day_max_sp"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "spatialwx"
+   ],
+   "metrics_only": true
+  }
+ },
+ "F2": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 6.64,
+    "station_day_wape": 3.95,
+    "network_day_wape": 2.72,
+    "by_day_type": {
+     "holiday": 15.33,
+     "makeup_workday": 10.1,
+     "normal": 6.22
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.44,
+     "mixed": 6.57,
+     "leisure": 6.97
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 6.64,
+    "station_day_wape": 3.95,
+    "network_day_wape": 2.72,
+    "by_day_type": {
+     "holiday": 15.33,
+     "makeup_workday": 10.1,
+     "normal": 6.22
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.44,
+     "mixed": 6.57,
+     "leisure": 6.97
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m4": 967
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "fc_precip_day_sp",
+   "fc_gust_day_max_sp"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "spatialwx"
+   ],
+   "metrics_only": true
+  }
+ },
+ "F3": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 5.95,
+    "station_day_wape": 3.43,
+    "network_day_wape": 2.23,
+    "by_day_type": {
+     "holiday": 13.82,
+     "normal": 5.67,
+     "nye": 11.45
+    },
+    "days_by_type": {
+     "holiday": 7,
+     "normal": 176,
+     "nye": 1
+    },
+    "by_station_type": {
+     "commute": 5.37,
+     "mixed": 5.92,
+     "leisure": 6.44
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 5.95,
+    "station_day_wape": 3.43,
+    "network_day_wape": 2.23,
+    "by_day_type": {
+     "holiday": 13.82,
+     "normal": 5.67,
+     "nye": 11.45
+    },
+    "days_by_type": {
+     "holiday": 7,
+     "normal": 176,
+     "nye": 1
+    },
+    "by_station_type": {
+     "commute": 5.37,
+     "mixed": 5.92,
+     "leisure": 6.44
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m4": 1423
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "fc_precip_day_sp",
+   "fc_gust_day_max_sp"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "spatialwx"
+   ],
+   "metrics_only": true
+  }
+ }
+}
