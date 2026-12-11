@@ -112,3 +112,9 @@
 
 - `results/research/analysis_main22_grid16.json`：各期都選到 ρ = 0，所有指標與縮小版完全相同。論文 7.4 節已加上兩版比較。
 - 剩下的後續工作：天氣預報改用 `previous_day2`、2026/11 乾淨測試、「三項全加」消融補跑 F2–F3。
+
+## 2026-12-11 使用者決定：開新的獨立 repo（12:58）
+
+- 名稱：`nccu1133060/mrt-pulse-research`，**公開**，不使用 fork。
+- 內容：完整歷史，加上三個分支：`main`、`review/tnzan-notes`、`review/typhoon-nested-loto`。原本的 fork `nccu1133060/mrt-pulse` 保留不動。
+- 時機：這一輪剩下的項目全部跑完後再開，一次推送最終版。
