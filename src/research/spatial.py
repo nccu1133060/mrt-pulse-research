@@ -101,9 +101,13 @@ def lag_feature(df, col, W, names):
     ci = ci.fillna(-1).astype(int).values
     X = np.full((len(rows), len(names)), np.nan)
     X[ri[known], ci[known]] = x[known]
-    has = W.sum(1) > 0
-    L = np.where(np.isnan(X), 0, X) @ W.T
+    avail = ~np.isnan(X)
+    num = np.where(avail, X, 0) @ W.T                 # weighted sum over neighbours with a value
+    den = avail.astype(float) @ W.T                   # weight of those neighbours (renormalise, Codex round 3 #7)
+    L = np.divide(num, den, out=np.full_like(num, np.nan), where=den > 0)
     out = x.copy()
-    ok = known & has[np.maximum(ci, 0)]
-    out[ok] = L[ri[ok], ci[ok]]
+    v = L[ri[known], ci[known]]
+    idx = np.flatnonzero(known)
+    ok = ~np.isnan(v)
+    out[idx[ok]] = v[ok]                              # no neighbour with a value -> keep the station's own value
     return out

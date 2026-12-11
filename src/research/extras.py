@@ -30,11 +30,15 @@ def sensitivity(df, cols, ref="m4"):
         nd = _sd(df[df.day_type.isin(["一般平日", "一般週末"])], cols)
         out["只看一般日"] = {c: round(wape(nd.n, nd[c]), 2) for c in cols}
     err = (sd.n - sd[ref]).abs()
+    order = np.argsort(-err.values, kind="stable")          # drop exactly the top share, ties broken by order
     for q in (0.01, 0.05):
-        keep = err <= err.quantile(1 - q)
+        k = int(np.ceil(q * len(err)))
+        keep = np.ones(len(err), bool)
+        keep[order[:k]] = False
         x = sd[keep]
         out[f"拿掉最大 {int(q * 100)}% 站日"] = {c: round(wape(x.n, x[c]), 2) for c in cols}
-    out["最大 1% 站日占總誤差"] = round(float(err[err > err.quantile(0.99)].sum() / err.sum()), 3)
+    k1 = int(np.ceil(0.01 * len(err)))
+    out["最大 1% 站日占總誤差"] = round(float(err.values[order[:k1]].sum() / err.sum()), 3)
     return out
 
 

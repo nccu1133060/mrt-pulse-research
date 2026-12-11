@@ -84,3 +84,16 @@ def test_lag_feature_is_the_weighted_neighbour_average_per_day_and_hour():
     out = spatial.lag_feature(df, "x", W, names)
     assert np.allclose(out[:3], [20.0, 25.0, 20.0])               # B's neighbours A, C equally weighted
     assert np.isclose(out[3], 7.0)                                # unknown station keeps its own value
+
+
+def test_lag_feature_renormalises_over_available_neighbours_and_falls_back():
+    import pandas as pd
+    names = ["A", "B", "C"]
+    D = np.array([[0, 1, 2], [1, 0, 1], [2, 1, 0]], float)
+    W = spatial.weights(D, lam=1.0, max_d=1)
+    df = pd.DataFrame({"date": pd.Timestamp("2024-07-24"), "hour": 8, "o": names, "x": [np.nan, 20.0, 40.0]})
+    out = spatial.lag_feature(df, "x", W, names)
+    assert np.isclose(out[1], 40.0)            # B: neighbour A missing -> average of the available one (C)
+    df2 = df.assign(x=[10.0, np.nan, 40.0])
+    out2 = spatial.lag_feature(df2, "x", W, names)
+    assert np.isclose(out2[0], 10.0)           # A's only neighbour B missing -> A keeps its own value, not 0

@@ -29,3 +29,16 @@ def test_proposal_mape_uses_sep_oct_normal_days_only():
     df = preds()
     r = extras.proposal_mape(df, ["m4"])
     assert r["天數"] == 10                                            # 09-01..09-10
+
+
+def test_sensitivity_removes_exactly_the_stated_share_even_with_ties():
+    rows = []
+    for i in range(100):
+        err = 50.0 if i < 10 else 1.0                                  # 10 tied largest errors
+        rows.append({"date": pd.Timestamp("2026-01-01") + pd.Timedelta(days=i), "o": "A", "hour": 8,
+                     "n": 100.0, "m4": 100.0 + err})
+    df = pd.DataFrame(rows)
+    r = extras.sensitivity(df, ["m4"], "m4")
+    # dropping 5 of the 10 tied rows: (5*50 + 90*1) / 9500
+    assert np.isclose(r["拿掉最大 5% 站日"]["m4"], round(100 * (5 * 50 + 90) / 9500, 2))
+    assert r["最大 1% 站日占總誤差"] > 0
