@@ -59,6 +59,9 @@ SPECS = {   # name -> (regression features, use hour shape, use station factor)
     "全天雨量＋時段形狀＋車站係數": (["lr_day"], True, True),
     "常數＋時段形狀＋車站係數": ([], True, True),
 }
+# candidate added 2026-12 (REVIEW_NOTES 5.6/5.8): station factor pooled toward its K-means cluster. Only used by
+# typhoon_nested.py --with-cluster, so the walk-forward runs (which select among SPECS) are unchanged.
+CLUSTER_SPEC = {"全天雨量＋時段形狀＋群收縮車站係數": (["lr_day"], True, "cluster")}
 SHRINK_H, SHRINK_S = 2.0, 3.0      # pseudo-days pulling hour shape / station factor toward 0
 
 
@@ -78,6 +81,27 @@ def station_factor(ttr):
     dev = np.log((sd.n + 50) / (sd.base + 50)) - np.log(nd.n / nd.base).reindex(sd.index.get_level_values(0)).values
     g = dev.groupby(level=1)
     return (g.sum() / (g.count() + SHRINK_S)).to_dict()
+
+
+
+def station_factor_cluster(ttr, clusters, k=SHRINK_S):
+    """like station_factor, but each station is shrunk toward its behavioural cluster's mean deviation
+    (empirical Bayes partial pooling) instead of toward 0; clusters: station -> cluster id"""
+    sd = ttr.groupby(["date", "o"])[["n", "base"]].sum()
+    nd = ttr.groupby("date")[["n", "base"]].sum()
+    sd = sd[sd.base > 500]
+    dev = np.log((sd.n + 50) / (sd.base + 50)) - np.log(nd.n / nd.base).reindex(sd.index.get_level_values(0)).values
+    st = dev.groupby(level=1).agg(["sum", "count"])
+    cl = st.index.map(lambda o: clusters.get(o, "new"))
+    cmean = (st["sum"].groupby(cl).sum() / st["count"].groupby(cl).sum())
+    prior = cmean.reindex(cl).values
+    return ((st["sum"] + k * prior) / (st["count"] + k)).to_dict()
+
+
+def load_clusters():
+    f = ROOT / "data" / "processed" / "station_clusters.csv"
+    c = pd.read_csv(f)
+    return dict(zip(c.o.astype(str), c.cluster.astype(str)))
 
 
 def design(h, feats):
@@ -102,6 +126,28 @@ def wape(a, p):
     return float(np.abs(a - p).sum() / a.sum() * 100)
 
 
+def predict_spec(tr, te, ttr, tte, spec):
+    """Fit one spec on training typhoons (tr: network-hour, ttr: station-hour) and predict the test rows
+    tte; returns tte rows with predicted ratio r and prediction p."""
+    f, use_h, use_s = spec
+    if use_h:   # fit the day-level regression on day totals, then add the hour shape
+        dtr = tr.groupby("date").agg(n=("n", "sum"), base=("base", "sum"), rain_day=("rain_day", "first"),
+                                     gust_day=("gust_day", "first"), gust3=("gust3", "mean"),
+                                     rain3=("rain3", "mean"), sat=("sat", "first"))
+        dtr["ratio"] = dtr.n / dtr.base
+        r, _ = fit_ratio(dtr, te, f)
+        r = r * np.exp(te.hour.map(hour_shape(tr)).fillna(0).values)
+    else:
+        r, _ = fit_ratio(tr, te, f)
+    x = tte.merge(te.assign(r=np.clip(r, 0.03, 1.2))[["date", "hour", "r"]], on=["date", "hour"])
+    x["p"] = x.base * x.r
+    if use_s == "cluster":
+        x["p"] *= np.exp(x.o.map(station_factor_cluster(ttr, load_clusters())).fillna(0))
+    elif use_s:
+        x["p"] *= np.exp(x.o.map(station_factor(ttr)).fillna(0))
+    return x
+
+
 def main():
     t = load()
     h = hourly_table(t)
@@ -111,21 +157,8 @@ def main():
     for nm in names:                                   # leave one typhoon out
         tr, te = h[h.name != nm], h[h.name == nm]
         ttr, tte = t[t.typhoon_name != nm], t[t.typhoon_name == nm].copy()
-        for k, (f, use_h, use_s) in SPECS.items():
-            if use_h:   # fit the day-level regression on day totals, then add the hour shape
-                dtr = tr.groupby("date").agg(n=("n", "sum"), base=("base", "sum"), rain_day=("rain_day", "first"),
-                                             gust_day=("gust_day", "first"), gust3=("gust3", "mean"),
-                                             rain3=("rain3", "mean"), sat=("sat", "first"))
-                dtr["ratio"] = dtr.n / dtr.base
-                r, _ = fit_ratio(dtr, te, f)
-                r = r * np.exp(te.hour.map(hour_shape(tr)).fillna(0).values)
-            else:
-                r, _ = fit_ratio(tr, te, f)
-            x = tte.merge(te.assign(r=np.clip(r, 0.03, 1.2))[["date", "hour", "r"]], on=["date", "hour"])
-            x["p"] = x.base * x.r
-            if use_s:
-                x["p"] *= np.exp(x.o.map(station_factor(ttr)).fillna(0))
-            res[k].append(x)
+        for k, spec in SPECS.items():
+            res[k].append(predict_spec(tr, te, ttr, tte, spec))
     res = {k: pd.concat(v) for k, v in res.items()}
     ev = lambda x: x[x.date >= "2024-01-01"]           # 卡努 2023 has no walk-forward model prediction
     base = res[list(SPECS)[0]]

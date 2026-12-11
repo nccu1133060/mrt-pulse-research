@@ -31,15 +31,22 @@ HOLIDAY_GROUPS = [("除夕", "春節"), ("小年夜", "春節"), ("春節", "春
                   ("和平", "228"), ("勞動", "勞動節"), ("教師", "教師節"), ("孔子", "教師節"), ("光復", "光復節"),
                   ("行憲", "行憲"), ("掃墓", "清明兒童")]
 LATE_HOURS = {20, 21, 22, 23, 0, 1}      # not yet observed by the forecast cutoff (20:00 on D-1)
+CUTOFF_HOUR = 20                         # v2 default; the 2026-12 research rebuild uses 22 (midterm proposal)
 
 
-def warnings_at_cutoff(dates):
-    """Typhoon sea/land warning in effect at 20:00 on D-1 (the forecast cutoff), from the CWA warning
-    issue/lift times — a warning first issued during day D is not known the evening before."""
-    f = EXT / "typhoon_history" / "typhoons.csv"
-    t = pd.read_csv(f)
+def cutoff_params(cutoff_hour=CUTOFF_HOUR):
+    """(service hours of D-1 not yet observed at the cutoff, time from the cutoff to D 00:00).
+    Hours 0-1 (after midnight) are never observed by an evening cutoff."""
+    late = set(range(cutoff_hour, 24)) | {0, 1}
+    return late, pd.Timedelta(hours=24 - cutoff_hour)
+
+
+def warnings_at_cutoff(dates, cutoff_hour=CUTOFF_HOUR, table=None):
+    """Typhoon sea/land warning in effect at the cutoff on D-1 (default 20:00), from the CWA warning
+    issue/lift times — a warning first issued after the cutoff is not known the evening before."""
+    t = table if table is not None else pd.read_csv(EXT / "typhoon_history" / "typhoons.csv")
     out = pd.DataFrame({"date": dates, "sea_warning": 0, "land_warning": 0})
-    cut = out.date - pd.Timedelta(hours=4)          # D 00:00 - 4h = D-1 20:00
+    cut = out.date - cutoff_params(cutoff_hour)[1]  # D 00:00 - (24 - h) hours = D-1 h:00
     for kind in ("sea", "land"):
         iss = pd.to_datetime(t[f"{kind}_issue"], errors="coerce")
         lift = pd.to_datetime(t[f"{kind}_lift"], errors="coerce")
@@ -72,7 +79,7 @@ def holiday_group(name):
     return "其他假日"
 
 
-def load_calendar(dates):
+def load_calendar(dates, cutoff_hour=CUTOFF_HOUR):
     f = EXT / "calendar" / "calendar_daily.csv"
     cal = pd.DataFrame({"date": dates})
     if not f.exists():
@@ -89,7 +96,7 @@ def load_calendar(dates):
         cal[col] = pd.to_numeric(cal.get(col), errors="coerce").fillna(0)
     # review fix: the calendar's flags mean "in effect at any time on D" (leaks warnings issued during D)
     if (EXT / "typhoon_history" / "typhoons.csv").exists():
-        w = warnings_at_cutoff(cal.date)
+        w = warnings_at_cutoff(cal.date, cutoff_hour)
         cal["sea_warning"], cal["land_warning"] = w.sea_warning.values, w.land_warning.values
     named = cal.holiday_name.fillna("").str.strip() != ""
     cal["holiday_type"] = np.where(named & (cal.is_workday == 0), cal.holiday_name.map(holiday_group), "none")
@@ -213,7 +220,8 @@ def load_weather(wx_proxy=False):
     return w[[c for c in keep if c in w.columns]].merge(day, on=["zone", "date"], how="left")
 
 
-def build(ev_rule="rare", out_name="model_table.pkl", with_2023=True, wx_proxy=False):
+def build(ev_rule="rare", out_name="model_table.pkl", with_2023=True, wx_proxy=False, cutoff_hour=CUTOFF_HOUR):
+    late_hours = cutoff_params(cutoff_hour)[0]
     e = pd.read_csv(PROC / "entries.csv", parse_dates=["date"])
     if with_2023:   # 2023 months downloaded for walk-forward validation (2017-19 typhoon windows are not used here)
         h = sorted((PROC / "monthly_hist").glob("entries_2023*.csv"))
@@ -243,7 +251,7 @@ def build(ev_rule="rare", out_name="model_table.pkl", with_2023=True, wx_proxy=F
     print(f"closed station-days: {len(closed_idx)} "
           f"({closed[closed].groupby(level=0).size().sort_values(ascending=False).head(8).to_dict()})")
 
-    cal, has_cal = load_calendar(dates)
+    cal, has_cal = load_calendar(dates, cutoff_hour)
     g = g.merge(cal, on="date", how="left")
     if has_cal:   # a near-empty commuter station on a typhoon day-off is real behaviour, not a closure
         # ...but a station with exactly 0 trips all day is shut (中原/板新/橋和 during the 2024 closure)
@@ -310,7 +318,7 @@ def build(ev_rule="rare", out_name="model_table.pkl", with_2023=True, wx_proxy=F
     # yesterday (known the evening before), but only if yesterday was an ordinary day: after a typhoon
     # day-off the raw value is ~10% of normal and dragged next-day predictions down by 20-40%
     # review fix: hours 20-01 of D-1 are not observed by the 20:00 cutoff -> use D-2 for those hours
-    g["lag1d"] = np.where(g.hour.isin(LATE_HOURS), by.shift(2), by.shift(1))
+    g["lag1d"] = np.where(g.hour.isin(late_hours), by.shift(2), by.shift(1))
 
     # EDA v2: day-type-matched baselines. sun4 = median of the last 4 clean Sundays (same station-hour),
     # wk4 = median of the last 4 clean Mon-Fri days. Weekday off-days behave like Sundays,
@@ -322,7 +330,7 @@ def build(ev_rule="rare", out_name="model_table.pkl", with_2023=True, wx_proxy=F
         src = src.drop(columns="n_clean").rename(columns={"date": "cut"}).sort_values("cut")
         # review fix (leakage): for hours 20-01, D-1's value is not observed by D-1 20:00 -> source must be < D-1
         left = g[["o", "hour", "date"]].reset_index()
-        left["cut"] = left.date - pd.to_timedelta(left.hour.isin(LATE_HOURS).astype(int), unit="D")
+        left["cut"] = left.date - pd.to_timedelta(left.hour.isin(late_hours).astype(int), unit="D")
         left = left.sort_values("cut")
         m = pd.merge_asof(left, src, on="cut", by=["o", "hour"], allow_exact_matches=False)
         return m.set_index("index")[name].reindex(g.index)
@@ -368,15 +376,25 @@ def build(ev_rule="rare", out_name="model_table.pkl", with_2023=True, wx_proxy=F
         cl = pd.read_csv(cf).set_index("o").cluster.astype(str)
         g["st_cluster"] = g.o.map(cl).fillna("new")
 
+    # memory (2023 + 2024-26 = 3.5M rows on a 8 GB machine): store floats as float32 BEFORE the weather merge.
+    # The table was always saved as float32 (loop at the end); n stays float64 so y = log1p(n) is unchanged.
+    for c in g.select_dtypes("float64").columns.drop("n", errors="ignore"):
+        g[c] = g[c].astype("float32")
     zones = station_zones(stations)
     g["zone"] = g.o.map(zones)
     w = load_weather(wx_proxy)
     if w is not None:
+        for c in w.select_dtypes("float64").columns:
+            w[c] = w[c].astype("float32")
         g = g.merge(w, on=["zone", "date", "hour"], how="left")
         if has_cal:   # EDA v2: warning days without a day-off dip only when strong gusts are forecast
             warn = ((g.sea_warning == 1) | (g.land_warning == 1)) & (g.typhoon_off == 0)
             g["warn_gust"] = np.where(warn, g.fc_gust_day_max.fillna(0), 0.0)
 
+    # memory: release intermediates still referenced by this function before the final row filter copies g
+    del e, src, left, fb, tr, wk, daily, cs, prev, sday, closed
+    import gc
+    gc.collect()
     g = g[~g.closed_known].drop(columns=["closed", "closed_known"])   # known closures: neither trained on nor scored
     g["split"] = np.select([g.date <= TRAIN_END, g.date <= VAL_END], ["train", "val"], "test")
     g["y"] = np.log1p(g.n)
@@ -394,6 +412,7 @@ if __name__ == "__main__":
     ap.add_argument("--ev-rule", default="rare", choices=["rare", "all"])
     ap.add_argument("--out", default="model_table.pkl")
     ap.add_argument("--no-2023", action="store_true")
+    ap.add_argument("--cutoff-hour", type=int, default=CUTOFF_HOUR, help="forecast time on D-1 (v2: 20, research: 22)")
     ap.add_argument("--wx-proxy", action="store_true", help="fill pre-2024-01-19 forecast gaps with observations")
     a = ap.parse_args()
-    build(a.ev_rule, a.out, not a.no_2023, a.wx_proxy)
+    build(a.ev_rule, a.out, not a.no_2023, a.wx_proxy, a.cutoff_hour)

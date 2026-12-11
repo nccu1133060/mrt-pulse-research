@@ -18,8 +18,12 @@ INDEX_URL = ("https://data.taipei/api/dataset/63f31c7e-7fc3-418b-bd82-b95158755b
 
 
 def url_index():
-    raw = urllib.request.urlopen(INDEX_URL, timeout=60).read()
-    idx = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig")
+    # requests (certifi CA bundle): Python 3.13+ urllib rejects data.taipei's certificate under
+    # VERIFY_X509_STRICT ("Missing Subject Key Identifier"); the certificate is still fully verified here
+    import requests
+    r = requests.get(INDEX_URL, timeout=60)
+    r.raise_for_status()
+    idx = pd.read_csv(io.BytesIO(r.content), encoding="utf-8-sig")
     idx.columns = ["seq", "year", "month", "url", "note"][:len(idx.columns)]
     idx["ym"] = idx.year.astype(str) + idx.month.astype(int).map("{:02d}".format)
     return dict(zip(idx.ym, idx.url))

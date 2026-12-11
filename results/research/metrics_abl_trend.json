@@ -1,0 +1,355 @@
+{
+ "F1": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 6.14,
+    "station_day_wape": 3.39,
+    "network_day_wape": 2.13,
+    "by_day_type": {
+     "holiday": 14.76,
+     "normal": 5.6,
+     "nye": 21.18,
+     "typhoon_after": 8.07,
+     "typhoon_off": 51.83
+    },
+    "days_by_type": {
+     "holiday": 2,
+     "normal": 170,
+     "nye": 1,
+     "typhoon_after": 6,
+     "typhoon_off": 5
+    },
+    "by_station_type": {
+     "commute": 5.62,
+     "mixed": 6.11,
+     "leisure": 6.59
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 6.21,
+    "station_day_wape": 3.46,
+    "network_day_wape": 2.22,
+    "by_day_type": {
+     "holiday": 14.76,
+     "normal": 5.6,
+     "nye": 21.18,
+     "typhoon_after": 8.07,
+     "typhoon_off": 65.64
+    },
+    "days_by_type": {
+     "holiday": 2,
+     "normal": 170,
+     "nye": 1,
+     "typhoon_after": 6,
+     "typhoon_off": 5
+    },
+    "by_station_type": {
+     "commute": 5.72,
+     "mixed": 6.19,
+     "leisure": 6.64
+    }
+   }
+  },
+  "typhoon": {
+   "typhoons": [
+    "凱米",
+    "山陀兒",
+    "康芮"
+   ],
+   "rows": 12180,
+   "train": [
+    "卡努"
+   ],
+   "chosen": "常數（其他颱風平均）",
+   "inner_scores": {}
+  },
+  "seconds": {
+   "m4": 788
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "trend2"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "trend"
+   ],
+   "metrics_only": true
+  }
+ },
+ "F2": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 6.62,
+    "station_day_wape": 3.91,
+    "network_day_wape": 2.65,
+    "by_day_type": {
+     "holiday": 15.3,
+     "makeup_workday": 11.27,
+     "normal": 6.2
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.43,
+     "mixed": 6.56,
+     "leisure": 6.92
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 6.62,
+    "station_day_wape": 3.91,
+    "network_day_wape": 2.65,
+    "by_day_type": {
+     "holiday": 15.3,
+     "makeup_workday": 11.27,
+     "normal": 6.2
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.43,
+     "mixed": 6.56,
+     "leisure": 6.92
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m4": 1008
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "trend2"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "trend"
+   ],
+   "metrics_only": true
+  }
+ },
+ "F3": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 5.89,
+    "station_day_wape": 3.35,
+    "network_day_wape": 2.17,
+    "by_day_type": {
+     "holiday": 13.54,
+     "normal": 5.6,
+     "nye": 12.24
+    },
+    "days_by_type": {
+     "holiday": 7,
+     "normal": 176,
+     "nye": 1
+    },
+    "by_station_type": {
+     "commute": 5.33,
+     "mixed": 5.85,
+     "leisure": 6.4
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 5.89,
+    "station_day_wape": 3.35,
+    "network_day_wape": 2.17,
+    "by_day_type": {
+     "holiday": 13.54,
+     "normal": 5.6,
+     "nye": 12.24
+    },
+    "days_by_type": {
+     "holiday": 7,
+     "normal": 176,
+     "nye": 1
+    },
+    "by_station_type": {
+     "commute": 5.33,
+     "mixed": 5.85,
+     "leisure": 6.4
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m4": 1225
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "trend2"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "trend"
+   ],
+   "metrics_only": true
+  }
+ }
+}

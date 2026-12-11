@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 import lightgbm as lgb
 import xgboost as xgb
-from catboost import CatBoostRegressor
 
 from common import load, evaluate, save, day_type, OUT, CAT
 
@@ -35,7 +34,7 @@ def event_multipliers(train, adj=False):
     return (s.n / s.b0).to_dict()
 
 
-def fit_predict(name, fit, score, feats):
+def fit_predict(name, fit, score, feats, return_model=False):
     t0 = time.time()
     cats = [c for c in CAT if c in feats]
     if name in ("lgbm", "lgbm_ratio"):
@@ -73,6 +72,7 @@ def fit_predict(name, fit, score, feats):
         p = pr if raw else np.expm1(pr)
         imp = pd.Series(m.get_score(importance_type="gain")).sort_values(ascending=False)
     elif name == "cat":
+        from catboost import CatBoostRegressor     # optional dependency, only for the CatBoost comparison
         X = fit[feats].copy(); Xs = score[feats].copy()
         for c in cats:
             X[c] = X[c].astype(str); Xs[c] = Xs[c].astype(str)
@@ -84,6 +84,8 @@ def fit_predict(name, fit, score, feats):
     else:
         raise ValueError(name)
     print(f"  {name}: {time.time() - t0:.0f}s", flush=True)
+    if return_model:     # 2026-12 research: SHAP needs the fitted booster
+        return np.clip(p, 0, None), imp, m
     return np.clip(p, 0, None), imp
 
 
