@@ -134,5 +134,237 @@
    ],
    "metrics_only": true
   }
+ },
+ "F2": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 6.69,
+    "station_day_wape": 3.94,
+    "network_day_wape": 2.59,
+    "by_day_type": {
+     "holiday": 15.43,
+     "makeup_workday": 11.24,
+     "normal": 6.26
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.51,
+     "mixed": 6.62,
+     "leisure": 7.0
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 6.69,
+    "station_day_wape": 3.94,
+    "network_day_wape": 2.59,
+    "by_day_type": {
+     "holiday": 15.43,
+     "makeup_workday": 11.24,
+     "normal": 6.26
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.51,
+     "mixed": 6.62,
+     "leisure": 7.0
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m4": 1446
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "base_rain_mean",
+   "rain_vs_base",
+   "trend2",
+   "hol_prev_ratio"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "rain",
+    "trend",
+    "holiday"
+   ],
+   "metrics_only": true
+  }
+ },
+ "F3": {
+  "metrics": {
+   "m4": {
+    "station_hour_wape": 5.93,
+    "station_day_wape": 3.41,
+    "network_day_wape": 2.22,
+    "by_day_type": {
+     "holiday": 13.62,
+     "normal": 5.66,
+     "nye": 11.87
+    },
+    "days_by_type": {
+     "holiday": 7,
+     "normal": 176,
+     "nye": 1
+    },
+    "by_station_type": {
+     "commute": 5.38,
+     "mixed": 5.88,
+     "leisure": 6.49
+    }
+   },
+   "m4_raw": {
+    "station_hour_wape": 5.93,
+    "station_day_wape": 3.41,
+    "network_day_wape": 2.22,
+    "by_day_type": {
+     "holiday": 13.62,
+     "normal": 5.66,
+     "nye": 11.87
+    },
+    "days_by_type": {
+     "holiday": 7,
+     "normal": 176,
+     "nye": 1
+    },
+    "by_station_type": {
+     "commute": 5.38,
+     "mixed": 5.88,
+     "leisure": 6.49
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m4": 1174
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near",
+   "base_rain_mean",
+   "rain_vs_base",
+   "trend2",
+   "hol_prev_ratio"
+  ],
+  "config": {
+   "models": [
+    "m4"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [
+    "rain",
+    "trend",
+    "holiday"
+   ],
+   "metrics_only": true
+  }
  }
 }
