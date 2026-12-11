@@ -161,3 +161,13 @@ def test_update_columns_include_m4_raw_with_m4():
     from research.run_walkforward import update_columns
     assert update_columns(["m4"], ["o", "m4", "m4_raw"]) == ["m4", "m4_raw"]
     assert update_columns(["m3"], ["o", "m3"]) == ["m3"]
+
+
+def test_slim_table_is_reused_when_the_full_table_was_deleted(monkeypatch):
+    from pathlib import Path
+    import research.run_walkforward as rw
+    d = Path(__file__).parent / "_tmp" / "data" / "processed"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "t_slim.pkl").write_bytes(b"x")
+    monkeypatch.setattr(rw, "ROOT", d.parents[1])
+    assert rw.slim_table("t.pkl") == d / "t_slim.pkl"          # no rebuild, no error

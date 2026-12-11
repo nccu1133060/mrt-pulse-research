@@ -146,7 +146,7 @@ def slim_table(name):
     """one-off copy of the table with only the needed columns (smaller to load once per fold)"""
     src = ROOT / "data" / "processed" / name
     dst = src.with_name(src.stem + "_slim.pkl")
-    if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+    if not dst.exists() or (src.exists() and dst.stat().st_mtime < src.stat().st_mtime):   # full table may be deleted (disk)
         g, feats = load(GROUPS, table=src)
         g.drop(columns=[c for c in g.columns if c not in needed_columns(feats)], inplace=True)
         g.to_pickle(dst)
