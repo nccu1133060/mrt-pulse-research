@@ -49,9 +49,9 @@ def mase(df, col, scale):
 
 def naive_scale(fold, table="model_table_allwx22_slim.pkl"):
     """in-sample MAE of the clean lag-7 naive forecast over the fold's training rows"""
-    from research.folds import FOLDS
+    from research.folds import fold_bounds
     g = pd.read_pickle(ROOT / "data" / "processed" / table)[["date", "n", "lag7"]]
-    tr = g[(g.date <= FOLDS[fold][0]) & g.lag7.notna()]
+    tr = g[(g.date <= fold_bounds(fold)[0]) & g.lag7.notna()]
     return float((tr.n - tr.lag7).abs().mean())
 
 

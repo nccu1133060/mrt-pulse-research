@@ -32,3 +32,10 @@ def test_f0_trains_on_2023_only_and_main_covers_2026():
     assert sc.date.min() == pd.Timestamp("2024-01-19") and sc.date.max() == pd.Timestamp("2024-06-30")  # first archived forecast
     fit, sc = split(g, "MAIN", g.has_hist)
     assert sc.date.min() == pd.Timestamp("2026-01-01") and sc.date.max() == pd.Timestamp("2026-10-31")
+
+
+def test_clean_fold_is_defined_without_joining_the_development_folds():
+    from research.folds import CLEAN, fold_bounds
+    assert "CLEAN" in CLEAN and "CLEAN" not in FOLDS
+    assert fold_bounds("CLEAN") == ("2026-10-31", "2026-11-01", "2026-11-30")
+    assert fold_bounds("F1") == FOLDS["F1"]

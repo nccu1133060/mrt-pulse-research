@@ -39,7 +39,7 @@ def pair_correlations(R, H, types, rng=None, n_random=2000):
 import json  # noqa: E402
 
 from research import OUT, ROOT  # noqa: E402
-from research.folds import FOLDS, DEV  # noqa: E402
+from research.folds import FOLDS, DEV, fold_bounds  # noqa: E402
 from research import network, spatial, stacking, stats  # noqa: E402
 from research.station_types import station_types  # noqa: E402
 
@@ -135,7 +135,7 @@ def day_table(table=None):
 def m5_fold(df, dd, fold):
     """M5: network-day forecast (trained on days before the cut) x M4 shares; typhoon day-offs keep M4
     (the typhoon module is itself network ratio x hour shape x station factor)"""
-    cut, lo, hi = FOLDS[fold]
+    cut, lo, hi = fold_bounds(fold)
     feats = [c for c in DAY_FEATS if c in dd.columns]
     p, info = network.network_forecast(dd, feats, cut, lo, hi)
     # use the fold's own baseline sum (same rows as the predictions) for the scored days

@@ -146,3 +146,18 @@ def test_shap_result_survives_the_typhoon_module(monkeypatch):
     out, info, _ = rw.run_fold(fit, sc, ~has_hist.loc[sc.index].values, ["lag7", "med4", "hour"], "T", ["m4"],
                                rw.typhoon_rows(g))
     assert "shap" in info and info["typhoons"] == ["D"]
+
+
+def test_merge_update_refuses_a_different_row_set():
+    import pytest
+    from research.run_walkforward import merge_update
+    old = pd.DataFrame({"o": ["A", "B"], "hour": [8, 8], "date": pd.to_datetime(["2024-07-01"] * 2),
+                        "n": [10.0, 20.0], "m3": [1.0, 2.0]})
+    with pytest.raises(ValueError):
+        merge_update(old, old.iloc[:1].assign(m3=[5.0]), ["m3"])
+
+
+def test_update_columns_include_m4_raw_with_m4():
+    from research.run_walkforward import update_columns
+    assert update_columns(["m4"], ["o", "m4", "m4_raw"]) == ["m4", "m4_raw"]
+    assert update_columns(["m3"], ["o", "m3"]) == ["m3"]

@@ -24,7 +24,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from research import OUT, ROOT  # noqa: E402
-from research.folds import FOLDS, split  # noqa: E402
+from research.folds import FOLDS, split, fold_bounds  # noqa: E402
 from research import models  # noqa: E402
 from research.features import add_improvement_features  # noqa: E402
 from research.typhoon_fold import fold_typhoon_predict  # noqa: E402
@@ -71,10 +71,23 @@ def parse_kv(text):
 def merge_update(old, new, cols):
     """replace columns `cols` of an existing prediction file with a rerun, matched by (o, hour, date)"""
     key = ["o", "hour", "date"]
+    if len(new) != len(old):
+        raise ValueError(f"--update: rerun has {len(new):,} rows, existing predictions {len(old):,} (different table?)")
     n = new[key + cols].assign(o=new.o.astype(str))
     o = old.drop(columns=[c for c in cols if c in old]).assign(_o=old.o.astype(str))
     m = o.merge(n.rename(columns={"o": "_o"}), on=["_o", "hour", "date"], how="left", validate="one_to_one")
-    return m.drop(columns="_o")[list(old.columns) + [c for c in cols if c not in old.columns]]
+    m = m.drop(columns="_o")[list(old.columns) + [c for c in cols if c not in old.columns]]
+    if m[cols].isna().any().any():
+        raise ValueError("--update: rows of the existing predictions have no match in the rerun (different table?)")
+    return m
+
+
+def update_columns(mods, available):
+    """columns replaced by --update: the rerun models, plus m4_raw whenever m4 is rerun"""
+    cols = [m for m in mods if m in available]
+    if "m4" in cols and "m4_raw" in available:
+        cols.append("m4_raw")
+    return cols
 
 
 # feature groups copied from src/v2/explain_final.py (that module runs its analysis on import)
@@ -143,7 +156,7 @@ def slim_table(name):
 
 
 def run_fold(fit, sc, cold, feats, f, mods, t_all):
-    cut = FOLDS[f][0]
+    cut = fold_bounds(f)[0]
     out = sc[[c for c in KEEP if c in sc]].copy()
     info, timing = {}, {}
     for m in mods:
@@ -210,6 +223,8 @@ def main():
     LGB_OVERRIDE, LGB_ROUNDS = parse_kv(a.lgb_params), a.lgb_rounds
     SHAP_SAMPLE = a.shap
     groups = tuple(a.groups.split(","))
+    if not set(groups) <= set(GROUPS):      # the slim table only keeps the default groups' columns (Codex round 3 #6)
+        raise SystemExit(f"--groups {a.groups}: only subsets of {','.join(GROUPS)} are supported with the slim table")
     slim = slim_table(a.table)
     t_all = None
     mpath = OUT / f"metrics_{a.tag}.json"
@@ -248,19 +263,19 @@ def main():
         fit, sc = split(g, f, has_hist)
         cold = ~has_hist.loc[sc.index].values
         print(f"== {f}: table {g.date.min().date()}..{g.date.max().date()}, {len(feats)} features; "
-              f"fit {len(fit):,} rows ({fit.date.min().date()}..{FOLDS[f][0]}), score {len(sc):,}", flush=True)
+              f"fit {len(fit):,} rows ({fit.date.min().date()}..{fold_bounds(f)[0]}), score {len(sc):,}", flush=True)
         del g, has_hist
         gc.collect()
         out, info, timing = run_fold(fit, sc, cold, feats, f, mods, t_all)
         del fit, sc
         gc.collect()
         if a.update:
-            out = merge_update(pd.read_pickle(ppath), out, [m for m in mods if m in out])
+            out = merge_update(pd.read_pickle(ppath), out, update_columns(mods, out.columns))
             cols = [c for c in ("m0", "m1", "m2", "m3", "m4", "m4_raw") if c in out]
             old = res[f]
             config = {**old["config"], "updated": config}
             timing = {**old.get("seconds", {}), **timing}
-            info = old.get("typhoon", info)
+            info = {**old.get("typhoon", {}), **({"shap": info["shap"]} if "shap" in info else {})}
         else:
             cols = [c for c in mods + ["m4_raw"] if c in out]
         if not a.metrics_only:

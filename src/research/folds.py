@@ -8,11 +8,18 @@ FOLDS = {   # name -> (last training day, first scored day, last scored day)
     "MAIN": ("2025-12-31", "2026-01-01", "2026-10-31"),
 }
 DEV = ("F1", "F2", "F3")
+# the clean test on data published after the config was frozen (2026-11): kept apart from FOLDS so the
+# development code paths never touch it, and defined now so running it needs no code change after freezing
+CLEAN = {"CLEAN": ("2026-10-31", "2026-11-01", "2026-11-30")}
+
+
+def fold_bounds(fold):
+    return FOLDS[fold] if fold in FOLDS else CLEAN[fold]
 
 
 def split(g, fold, has_hist):
     """fit rows: up to the cut and with some history; score rows: every row of the window"""
-    cut, lo, hi = FOLDS[fold]
+    cut, lo, hi = fold_bounds(fold)
     fit = g[(g.date <= cut) & has_hist]
     sc = g[(g.date >= lo) & (g.date <= hi)]
     return fit, sc

@@ -14,7 +14,9 @@ CODE = ["src/v2/dataset.py", "src/v2/common.py", "src/v2/train_tabular.py", "src
         "src/v2/typhoon_nested.py", "src/research/__init__.py", "src/research/folds.py", "src/research/models.py",
         "src/research/run_walkforward.py", "src/research/typhoon_fold.py", "src/research/network.py",
         "src/research/stacking.py", "src/research/spatial.py", "src/research/stats.py",
-        "src/research/analyze.py", "requirements.txt"]
+        "src/research/analyze.py", "src/research/features.py",
+        "src/research/station_types.py", "data/processed/station_clusters.csv", "data/geo/osm_metro_lines.json",
+        "requirements.txt"]
 
 
 def config_hash(files, settings):
@@ -29,7 +31,8 @@ def config_hash(files, settings):
 def main():
     metrics = json.loads((OUT / "metrics_main22.json").read_text(encoding="utf-8"))
     settings = {"cutoff_hour": 22, "table": "model_table_allwx22.pkl", "xgb": {"eta": 0.05, "rounds": 1500},
-                "m3_lgb": metrics["MAIN"]["config"].get("updated", {}).get("lgb", "default"),
+                "m3_lgb": (metrics["MAIN"]["config"].get("updated", {}).get("lgb")
+                           or metrics["MAIN"]["config"].get("lgb") or "default"),
                 "folds": "src/research/folds.py", "spatial_grid": "analyze.SPATIAL_GRID"}
     files = [ROOT / f for f in CODE]
     rec = {"sha256": config_hash(files, settings), "settings": settings, "files": CODE,
@@ -37,12 +40,13 @@ def main():
                "python src/v2/download_months.py 202611   # then append to data/processed/entries.csv",
                "extend calendar (mark 2026-11-28 election), weather (fetch_weather.py END=2026-11-30), events",
                "python src/v2/dataset.py --ev-rule all --wx-proxy --cutoff-hour 22 --out model_table_allwx22_nov.pkl",
-               "add fold CLEAN = (2026-10-31, 2026-11-01, 2026-11-30) and run run_walkforward.py once",
+               "python src/research/run_walkforward.py --table model_table_allwx22_nov.pkl --tag clean --folds CLEAN --models m0,m1,m2,m4,m3   # fold CLEAN is already defined (folds.CLEAN)",
                "python src/research/freeze.py --check   # must print the same sha256"]}
     if "--check" in sys.argv:
         old = json.loads((OUT / "frozen_config.json").read_text(encoding="utf-8"))["sha256"]
-        print("MATCH" if old == rec["sha256"] else "CHANGED", rec["sha256"])
-        return
+        ok = old == rec["sha256"]
+        print("MATCH" if ok else "CHANGED", rec["sha256"])
+        sys.exit(0 if ok else 1)
     (OUT / "frozen_config.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
     print(rec["sha256"])
 
