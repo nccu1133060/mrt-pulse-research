@@ -107,3 +107,42 @@ def test_merge_update_replaces_only_the_rerun_columns_by_key():
     new = old[["o", "hour", "date"]].iloc[::-1].assign(m3=[22.0, 11.0])          # different row order
     out = merge_update(old, new, ["m3"])
     assert out.m3.tolist() == [11.0, 22.0] and out.m4.tolist() == [5.0, 6.0]
+
+
+def test_shap_groups_sum_contributions_by_feature_group():
+    import numpy as np
+    from research.run_walkforward import shap_by_group
+    feats = ["lag7", "med4", "typhoon_off", "fc_precip_day"]
+    contrib = np.array([[1.0, -1.0, 2.0, 0.5, 9.0], [1.0, 1.0, -2.0, 0.5, 9.0]])   # last column = bias
+    r = shap_by_group(contrib, feats)
+    assert np.isclose(r["歷史人數（過去幾週同時段）"], 2.0)                       # mean |1|+|1| over lag7, med4
+    assert np.isclose(r["颱風"], 2.0) and np.isclose(r["天氣（預報雨量）"], 0.5)
+
+
+def test_xgb_fit_predict_can_return_the_model():
+    import numpy as np
+    import train_tabular as tt
+    rng = np.random.default_rng(0)
+    g = pd.DataFrame({"a": rng.normal(size=200), "med4": 100.0, "mean4": 100.0, "lag1d": 100.0, "base_adj": 100.0})
+    g["n"] = np.expm1(5 + g.a); g["y"] = np.log1p(g.n)
+    old = tt.XGB_ROUNDS
+    tt.XGB_ROUNDS = 5
+    try:
+        p, imp, model = tt.fit_predict("xgb_l1w", g, g, ["a"], return_model=True)
+    finally:
+        tt.XGB_ROUNDS = old
+    assert len(p) == 200 and hasattr(model, "predict")
+
+
+def test_shap_result_survives_the_typhoon_module(monkeypatch):
+    import research.run_walkforward as rw
+    import train_tabular as tt
+    monkeypatch.setitem(rw.FOLDS, "T", ("2024-06-30", "2024-07-01", "2024-08-31"))
+    monkeypatch.setattr(tt, "XGB_ROUNDS", 5)
+    monkeypatch.setattr(rw, "SHAP_SAMPLE", 50)
+    g = _synthetic_table()
+    has_hist = pd.Series(True, index=g.index)
+    fit, sc = rw.split(g, "T", has_hist)
+    out, info, _ = rw.run_fold(fit, sc, ~has_hist.loc[sc.index].values, ["lag7", "med4", "hour"], "T", ["m4"],
+                               rw.typhoon_rows(g))
+    assert "shap" in info and info["typhoons"] == ["D"]

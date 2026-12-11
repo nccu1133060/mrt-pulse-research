@@ -55,7 +55,8 @@ def put_rows(out, cols, hit, values):
         out.loc[hit, m] = values
 
 
-LGB_OVERRIDE, LGB_ROUNDS = {}, 1500     # M3 tuning (same budget as the v2 XGBoost tuning, chosen on F2)
+LGB_OVERRIDE, LGB_ROUNDS = {}, 1500
+SHAP_SAMPLE = 0                         # >0: SHAP (pred_contribs) of M4 on this many scored rows     # M3 tuning (same budget as the v2 XGBoost tuning, chosen on F2)
 
 
 def parse_kv(text):
@@ -74,6 +75,35 @@ def merge_update(old, new, cols):
     o = old.drop(columns=[c for c in cols if c in old]).assign(_o=old.o.astype(str))
     m = o.merge(n.rename(columns={"o": "_o"}), on=["_o", "hour", "date"], how="left", validate="one_to_one")
     return m.drop(columns="_o")[list(old.columns) + [c for c in cols if c not in old.columns]]
+
+
+# feature groups copied from src/v2/explain_final.py (that module runs its analysis on import)
+SHAP_GROUPS = {
+    "歷史人數（過去幾週同時段）": ["lag7", "lag14", "lag21", "lag28", "med4", "mean4", "lag1d", "sun4", "wk4"],
+    "依日子類型切換的基準": ["base_adj"],
+    "颱風": ["typhoon_off", "typhoon_off_tpe", "typhoon_off_ntpc", "typhoon_day_idx", "typhoon_p1",
+            "sea_warning", "land_warning", "warn_gust"],
+    "節日與假期": ["is_workday", "is_makeup_workday", "holiday_type", "holiday_block_len", "holiday_block_pos",
+                "pre_long_holiday", "post_long_holiday", "nye", "labor_day", "weekday_off", "cny", "chuxi",
+                "long_weekend", "zhongyuan", "vac_mismatch"],
+    "天氣（預報雨量）": ["fc_precip_day", "fc_wet_hours_day"],
+    "車站特性": ["o", "st_weekend_ratio", "st_am_share", "st_daily_mean", "months_open"],
+    "時段與星期": ["hour", "dow", "month"],
+}
+
+
+def shap_by_group(contrib, feats):
+    """mean |SHAP| per feature group (groups as in src/v2/explain_final.py); contrib has a trailing bias column"""
+    import numpy as np
+    absmean = np.abs(np.asarray(contrib)[:, :len(feats)]).mean(0)
+    out = {}
+    for g, cols in SHAP_GROUPS.items():
+        idx = [i for i, f in enumerate(feats) if f in cols]
+        out[g] = float(absmean[idx].sum()) if idx else 0.0
+    other = [i for i, f in enumerate(feats) if not any(f in c for c in SHAP_GROUPS.values())]
+    if other:
+        out["其他（場館活動等）"] = float(absmean[other].sum())
+    return out
 
 
 def should_skip(res, fold, config, pred_exists):
@@ -127,7 +157,15 @@ def run_fold(fit, sc, cold, feats, f, mods, t_all):
         elif m == "m3":
             out[m] = models.lgbm_fit_predict(fit, sc, feats, LGB_OVERRIDE, LGB_ROUNDS)
         elif m == "m4":
-            out[m], _ = tt.fit_predict("xgb_l1w", fit, sc, feats)
+            if SHAP_SAMPLE:
+                import numpy as np
+                import xgboost as xgb
+                out[m], _, booster = tt.fit_predict("xgb_l1w", fit, sc, feats, return_model=True)
+                idx = np.random.default_rng(0).choice(len(sc), size=min(SHAP_SAMPLE, len(sc)), replace=False)
+                contrib = booster.predict(xgb.DMatrix(sc[feats].iloc[idx], enable_categorical=True), pred_contribs=True)
+                info["shap"] = shap_by_group(contrib, feats)
+            else:
+                out[m], _ = tt.fit_predict("xgb_l1w", fit, sc, feats)
         timing[m] = round(time.time() - t0)
         print(f"  {m}: {timing[m]}s", flush=True)
     b1 = tt.base_pred(sc, adj=True).values
@@ -137,20 +175,20 @@ def run_fold(fit, sc, cold, feats, f, mods, t_all):
     ty = sc.typhoon_off.values > 0
     if ty.any() and any(m in mods for m in LEARNED):
         names = sorted(set(sc.loc[ty, "typhoon_name"].astype(str)))
-        x, info = fold_typhoon_predict(t_all, cut, names)
+        x, tinfo = fold_typhoon_predict(t_all, cut, names)
         key = pd.MultiIndex.from_frame(x[["o", "hour", "date"]])
         pm = pd.Series(x.p.values, index=key)
         idx = pd.MultiIndex.from_frame(out[["o", "hour", "date"]].astype({"o": str}))
         hit = idx.isin(key)
         put_rows(out, [m for m in LEARNED if m in mods], hit, pm.reindex(idx[hit]).values)
-        info = {"typhoons": names, "rows": int(hit.sum()), **{k: v for k, v in info.items() if k != "inner_scores"},
-                "inner_scores": {k: round(v, 2) for k, v in info["inner_scores"].items()}}
-        print(f"  typhoon module: {names} trained on {info['train']} -> {info['chosen']}", flush=True)
+        info = {**info, "typhoons": names, "rows": int(hit.sum()), **{k: v for k, v in tinfo.items() if k != "inner_scores"},
+                "inner_scores": {k: round(v, 2) for k, v in tinfo["inner_scores"].items()}}
+        print(f"  typhoon module: {names} trained on {tinfo['train']} -> {tinfo['chosen']}", flush=True)
     return out, info, timing
 
 
 def main():
-    global LGB_OVERRIDE, LGB_ROUNDS
+    global LGB_OVERRIDE, LGB_ROUNDS, SHAP_SAMPLE
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", default="model_table_allwx.pkl")
     ap.add_argument("--tag", default="base")
@@ -160,6 +198,8 @@ def main():
     ap.add_argument("--metrics-only", action="store_true", help="do not save per-row predictions (disk space)")
     ap.add_argument("--lgb-params", default="", help="M3 overrides, e.g. num_leaves=63,learning_rate=0.08")
     ap.add_argument("--lgb-rounds", type=int, default=1500)
+    ap.add_argument("--groups", default=",".join(GROUPS), help="feature groups (ablation): base,cal,wxlite,event")
+    ap.add_argument("--shap", type=int, default=0, help="SHAP of M4 on this many scored rows")
     ap.add_argument("--update", action="store_true", help="rerun only --models into the existing predictions of --tag")
     ap.add_argument("--extra", default="", help="improvement features (Task 2b): rain,trend,holiday")
     a = ap.parse_args()
@@ -168,6 +208,8 @@ def main():
     tt.XGB_ROUNDS = 1500
     mods = a.models.split(",")
     LGB_OVERRIDE, LGB_ROUNDS = parse_kv(a.lgb_params), a.lgb_rounds
+    SHAP_SAMPLE = a.shap
+    groups = tuple(a.groups.split(","))
     slim = slim_table(a.table)
     t_all = None
     mpath = OUT / f"metrics_{a.tag}.json"
@@ -177,6 +219,10 @@ def main():
         extra = [e for e in a.extra.split(",") if e]
         config = {"models": mods, "table": a.table, "extra": extra}
         lgb = parse_kv(a.lgb_params)
+        if groups != GROUPS:
+            config["groups"] = list(groups)
+        if a.shap:
+            config["shap"] = a.shap
         if lgb or a.lgb_rounds != 1500:
             config["lgb"] = {**lgb, "rounds": a.lgb_rounds}
         if a.update:
@@ -192,7 +238,7 @@ def main():
             print(f"== {f}: done with the same config, skipped", flush=True)
             continue
         # memory (8 GB machine): load the table per fold, keep only this fold's rows, free the rest before training
-        g, feats = load(GROUPS, table=slim)
+        g, feats = load(groups, table=slim)
         check_table(g)
         if t_all is None:
             t_all = typhoon_rows(g)
