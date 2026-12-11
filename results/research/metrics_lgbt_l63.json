@@ -1,0 +1,94 @@
+{
+ "F2": {
+  "metrics": {
+   "m3": {
+    "station_hour_wape": 6.88,
+    "station_day_wape": 4.1,
+    "network_day_wape": 2.75,
+    "by_day_type": {
+     "holiday": 15.84,
+     "makeup_workday": 11.32,
+     "normal": 6.45
+    },
+    "days_by_type": {
+     "holiday": 11,
+     "makeup_workday": 1,
+     "normal": 169
+    },
+    "by_station_type": {
+     "commute": 6.74,
+     "mixed": 6.71,
+     "leisure": 7.46
+    }
+   }
+  },
+  "typhoon": {},
+  "seconds": {
+   "m3": 1226
+  },
+  "features": [
+   "o",
+   "hour",
+   "dow",
+   "month",
+   "months_open",
+   "lag7",
+   "lag14",
+   "lag21",
+   "lag28",
+   "med4",
+   "mean4",
+   "lag1d",
+   "sun4",
+   "wk4",
+   "st_weekend_ratio",
+   "st_am_share",
+   "st_daily_mean",
+   "is_workday",
+   "is_makeup_workday",
+   "holiday_type",
+   "holiday_block_len",
+   "holiday_block_pos",
+   "pre_long_holiday",
+   "post_long_holiday",
+   "typhoon_off",
+   "typhoon_off_tpe",
+   "typhoon_off_ntpc",
+   "typhoon_day_idx",
+   "typhoon_p1",
+   "sea_warning",
+   "land_warning",
+   "nye",
+   "labor_day",
+   "weekday_off",
+   "cny",
+   "chuxi",
+   "long_weekend",
+   "zhongyuan",
+   "vac_mismatch",
+   "base_adj",
+   "warn_gust",
+   "fc_precip_day",
+   "fc_wet_hours_day",
+   "ev_concert",
+   "ev_baseball",
+   "ev_expo_public",
+   "ev_expo_trade",
+   "ev_other",
+   "ev_n",
+   "ev_near"
+  ],
+  "config": {
+   "models": [
+    "m3"
+   ],
+   "table": "model_table_allwx22.pkl",
+   "extra": [],
+   "lgb": {
+    "num_leaves": 63,
+    "rounds": 1500
+   },
+   "metrics_only": true
+  }
+ }
+}
