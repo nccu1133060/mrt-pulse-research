@@ -9,6 +9,7 @@ Leave-one-typhoon-out treats typhoons as exchangeable events, so a 2024 typhoon 
 That is intended here (it measures the spec SELECTION). The strictly time-ordered version used inside the
 walk-forward folds is src/research/typhoon_fold.py (only typhoon rows before each fold's cut).
 """
+import numpy as np
 import pandas as pd
 
 import typhoon_v2 as tv
@@ -33,19 +34,39 @@ def nested_loto(names, specs, predict, score):
     out = []
     for held in names:
         rest = [n for n in names if n != held]
-        inner_calls, inner_scores = [], {}
+        inner_calls, inner_scores, inner_frames = [], {}, {}
         for spec in specs:
             frames = []
             for test in rest:
                 train = [n for n in rest if n != test]
                 inner_calls.append((spec, tuple(train), test))
                 frames.append(predict(spec, train, test))
-            inner_scores[spec] = score(pd.concat(frames))
+            inner_frames[spec] = pd.concat(frames)
+            inner_scores[spec] = score(inner_frames[spec])
         chosen = min(specs, key=lambda s: inner_scores[s])
         outer_call = (chosen, tuple(rest), held)
         out.append({"name": held, "chosen": chosen, "inner_scores": inner_scores, "inner_calls": inner_calls,
-                    "outer_call": outer_call, "outer": predict(chosen, rest, held)})
+                    "outer_call": outer_call, "outer": predict(chosen, rest, held),
+                    "inner_pred": inner_frames[chosen]})
     return out
+
+
+
+def interval_coverage(inner, outer, level=0.9):
+    """split-conformal style interval: quantiles of the inner (out-of-sample, other typhoons) log residuals,
+    applied to the outer predictions; share of outer actuals inside, at station-hour and network-day level"""
+    lo, hi = (1 - level) / 2, 1 - (1 - level) / 2
+    r = np.log((inner.n + 1) / (inner.p + 1))
+    ql, qh = np.quantile(r, [lo, hi])
+    a, b = (outer.p + 1) * np.exp(ql) - 1, (outer.p + 1) * np.exp(qh) - 1
+    di = inner.groupby("date")[["n", "p"]].sum()
+    rd = np.log(di.n / di.p)
+    dl, dh = (np.quantile(rd, [lo, hi]) if len(rd) > 1 else (rd.min(), rd.max()))
+    do = outer.groupby("date")[["n", "p"]].sum()
+    inside_day = ((do.n >= do.p * np.exp(dl)) & (do.n <= do.p * np.exp(dh)))
+    return {"水準": level, "站×時涵蓋率": float(((outer.n >= a) & (outer.n <= b)).mean()),
+            "區間（log 殘差）": [float(ql), float(qh)], "全網×日涵蓋": int(inside_day.sum()),
+            "全網×日天數": int(len(do)), "全網×日區間（倍數）": [float(np.exp(dl)), float(np.exp(dh))]}
 
 
 SCORE_FROM = "2024-01-01"   # same selection window as typhoon_v2.py ("2024–26（9天）"); 卡努 2023 trains only
@@ -66,14 +87,15 @@ def load_typhoon_rows(table):
     return t
 
 
-def main(table="model_table_allwx.pkl", out_name="typhoon_nested_loto.json"):
+def main(table="model_table_allwx.pkl", out_name="typhoon_nested_loto.json", with_cluster=False):
     import json
     t = load_typhoon_rows(table)
     names = sorted(t.typhoon_name.unique(), key=lambda n: t.loc[t.typhoon_name == n, "date"].min())
     days = {n: sorted(t.loc[t.typhoon_name == n, "date"].dt.strftime("%m-%d").unique()) for n in names}
     print("typhoons:", {n: f"{t.loc[t.typhoon_name == n, 'date'].min():%Y} {d}" for n, d in days.items()})
-    specs = list(tv.SPECS)
-    predict = make_predict(t, tv.SPECS)
+    allspecs = {**tv.SPECS, **(tv.CLUSTER_SPEC if with_cluster else {})}
+    specs = list(allspecs)
+    predict = make_predict(t, allspecs)
 
     # (1) the original, optimistic procedure: plain LOTO per spec, pick the best, report the same number
     flat = {k: pd.concat([predict(k, [n for n in names if n != m], m) for m in names]) for k in specs}
@@ -93,8 +115,12 @@ def main(table="model_table_allwx.pkl", out_name="typhoon_nested_loto.json"):
                      "選到的做法": r["chosen"],
                      "巢狀外層 WAPE": round(score_from(x), 2),
                      "固定做法 WAPE": round(score_from(flat[best][flat[best].typhoon_name == r["name"]]), 2),
-                     "預測÷實際": round(float(x.p.sum() / x.n.sum()), 2)})
+                     "預測÷實際": round(float(x.p.sum() / x.n.sum()), 2),
+                     "站×時列數": int(len(x)),
+                     "90% 區間涵蓋": interval_coverage(r["inner_pred"], x)})
     per = pd.DataFrame(rows)
+    pooled_cov = sum(r["90% 區間涵蓋"]["站×時涵蓋率"] * r["站×時列數"] for r in rows) / sum(r["站×時列數"] for r in rows)
+    day_cov = (sum(r["90% 區間涵蓋"]["全網×日涵蓋"] for r in rows), sum(r["90% 區間涵蓋"]["全網×日天數"] for r in rows))
     y26 = lambda x: x[x.date >= "2026-01-01"]
     summary = {
         "選擇視窗": f"{SCORE_FROM} 起的颱風停班日（卡努 2023 只當訓練資料）",
@@ -106,9 +132,11 @@ def main(table="model_table_allwx.pkl", out_name="typhoon_nested_loto.json"):
         "逐場": per.to_dict(orient="records"),
         "內層分數": {r["name"]: {k: round(v, 2) for k, v in r["inner_scores"].items()} for r in nest},
         "資料表": table,
+        "候選做法": specs,
+        "90% 區間涵蓋（2024–26 合計）": {"站×時": round(pooled_cov, 3), "全網×日": f"{day_cov[0]}/{day_cov[1]}"},
     }
     pd.set_option("display.width", 250)
-    print(per.to_string(index=False))
+    print(per.drop(columns=['90% 區間涵蓋']).to_string(index=False))
     print(json.dumps({k: v for k, v in summary.items() if k not in ("逐場", "內層分數")}, ensure_ascii=False, indent=1))
     (tv.RES / out_name).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     return summary
@@ -119,5 +147,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--table", default="model_table_allwx.pkl")
     ap.add_argument("--out", default="typhoon_nested_loto.json")
+    ap.add_argument("--with-cluster", action="store_true", help="add the cluster-shrinkage station factor as a candidate")
     a = ap.parse_args()
-    main(a.table, a.out)
+    main(a.table, a.out, a.with_cluster)

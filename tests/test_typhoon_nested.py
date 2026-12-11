@@ -100,3 +100,43 @@ def test_score_ignores_rows_before_start():
     x = pd.DataFrame({"date": pd.to_datetime(["2023-08-03", "2024-07-24"]), "n": [100.0, 100.0],
                       "p": [300.0, 110.0]})
     assert score_from(x, "2024-01-01") == 10.0
+
+
+def test_cluster_shrinkage_pulls_sparse_stations_to_their_cluster_not_to_zero():
+    # cluster c: station A has 1 day at +ratio, B has 4 days; both far above the network
+    rows = []
+    for i, (d, ratio_a, ratio_b) in enumerate([("2024-07-24", 0.6, 0.6), ("2024-07-25", None, 0.6),
+                                               ("2024-10-02", None, 0.6), ("2024-10-03", None, 0.6)]):
+        for o, r in (("A", ratio_a), ("B", ratio_b), ("C", 0.2), ("D", 0.2)):
+            if r is None:
+                continue
+            rows.append({"o": o, "hour": 8, "date": pd.Timestamp(d), "n": 1000.0 * r, "base": 1000.0})
+    t = pd.DataFrame(rows)
+    clusters = {"A": "c", "B": "c", "C": "k", "D": "k"}
+    plain = tv.station_factor(t)
+    shr = tv.station_factor_cluster(t, clusters)
+    # plain shrinks A toward 0 (the network); cluster shrinkage keeps A close to its cluster mate B
+    assert shr["A"] > plain["A"]
+    assert abs(shr["A"] - shr["B"]) < abs(plain["A"] - plain["B"])
+
+
+def test_interval_coverage_is_nominal_when_residuals_match():
+    from typhoon_nested import interval_coverage
+    rng = np.random.default_rng(0)
+    def frame(n):
+        p = rng.uniform(100, 1000, n)
+        return pd.DataFrame({"date": pd.Timestamp("2024-07-24"), "p": p, "n": (p + 1) * np.exp(rng.normal(0, 0.3, n)) - 1})
+    cov = interval_coverage(frame(20000), frame(20000), level=0.9)
+    assert abs(cov["站×時涵蓋率"] - 0.9) < 0.02
+    assert cov["區間（log 殘差）"][0] < 0 < cov["區間（log 殘差）"][1]
+
+
+def test_nested_loto_keeps_the_inner_predictions_of_the_chosen_spec():
+    names = ["A", "B", "C"]
+
+    def predict(spec, train, test):
+        return pd.DataFrame({"n": [100.0], "p": [100.0 if spec == "s1" else 150.0], "test": [test]})
+
+    out = nested_loto(names, ["s1", "s2"], predict, pooled_wape)
+    r = out[0]
+    assert r["chosen"] == "s1" and set(r["inner_pred"].test) == {"B", "C"}

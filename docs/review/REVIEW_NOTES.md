@@ -82,8 +82,8 @@
 「repo」是 README 原本的待辦，「新增」是這次讀完 repo 後補的。
 
 ### 第一優先：影響結論成不成立
-- [ ] **新增** 颱風模組改用巢狀留一驗證，逐場報告誤差（5.1 節）
-- [ ] **新增** 把 bootstrap 程式補進 repo，改用 Diebold–Mariano 檢定或以週為單位的區塊 bootstrap（5.2 節）
+- [x] **新增** 颱風模組改用巢狀留一驗證，逐場報告誤差（5.1 節）→ 2026-12-11 完成：`src/v2/typhoon_nested.py`、`results/v2/typhoon_nested_loto.json`（2024–26：巢狀 63.4%，原本報告 38.6%）
+- [x] **新增** 把 bootstrap 程式補進 repo，改用 Diebold–Mariano 檢定或以週為單位的區塊 bootstrap（5.2 節）→ 2026-12-11 完成：`src/research/stats.py`，結果見 `docs/research/paper.md` 7.1 節
 - [ ] **新增** 整理歷次停班停課公告時間，確認「20:00 已經知道」的假設（5.3 節）
 - [ ] **repo** 測試「只能用 6 週前資料」的實務延遲情境
 - [ ] **repo** 凍結設定，等 11 月以後的資料做一次乾淨測試
